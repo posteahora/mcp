@@ -23,6 +23,7 @@ The rest of this README covers the npm package, for clients that need a local
 stdio server.
 
 [![PosteAhora MCP server](https://glama.ai/mcp/servers/posteahora/mcp/badge)](https://glama.ai/mcp/servers/posteahora/mcp)
+[![PosteAhora MCP server on MCPRush](https://mcprush.com/badge/posteahora-mcp/card.svg)](https://mcprush.com/to/posteahora-mcp?ref=badge)
 
 ## Get an API key
 
