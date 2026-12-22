@@ -7,9 +7,14 @@
 //  - bridge: hosted remote server → X-MCP-Bridge-Secret + X-MCP-User-Id, after
 //            it resolved the user from their connector token.
 
+import { chosenWorkspaceId } from "./workspace.js";
+
+/** The public PosteAhora REST API. */
+export const DEFAULT_API_URL = "https://api.posteahora.com/functions/v1/api";
+
 export type PosteAhoraAuth =
   | { apiKey: string }
-  | { bridgeSecret: string; userId: string };
+  | { bridgeSecret: string; userId: string; workspaceId?: string };
 
 export interface PosteAhoraClientOptions {
   baseUrl: string;
@@ -19,18 +24,32 @@ export interface PosteAhoraClientOptions {
 export class PosteAhoraClient {
   private baseUrl: string;
   private authHeaders: Record<string, string>;
+  private bridge: boolean;
 
   constructor({ baseUrl, auth }: PosteAhoraClientOptions) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
-    this.authHeaders = "apiKey" in auth
-      ? { Authorization: `Bearer ${auth.apiKey}` }
-      : { "X-MCP-Bridge-Secret": auth.bridgeSecret, "X-MCP-User-Id": auth.userId };
+    this.bridge = !("apiKey" in auth);
+    if ("apiKey" in auth) {
+      this.authHeaders = { Authorization: `Bearer ${auth.apiKey}` };
+    } else {
+      this.authHeaders = { "X-MCP-Bridge-Secret": auth.bridgeSecret, "X-MCP-User-Id": auth.userId };
+      // The gateway membership-checks this header (authenticateBridge). Omit it
+      // for legacy connectors with no bound workspace → falls back to Personal.
+      if (auth.workspaceId) this.authHeaders["X-MCP-Workspace-Id"] = auth.workspaceId;
+    }
   }
 
   private async request<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+    // Set when the call named a workspace of a connection that covers several.
+    // Bridge only: an API key is bound to its workspace by the gateway.
+    const chosen = this.bridge ? chosenWorkspaceId() : undefined;
     const res = await fetch(`${this.baseUrl}${path}`, {
       method,
-      headers: { ...this.authHeaders, "Content-Type": "application/json" },
+      headers: {
+        ...this.authHeaders,
+        ...(chosen ? { "X-MCP-Workspace-Id": chosen } : {}),
+        "Content-Type": "application/json",
+      },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 

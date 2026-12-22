@@ -4,6 +4,9 @@ MCP server for [PosteAhora](https://posteahora.com) — let AI agents add ideas,
 create, schedule, and publish social posts across Instagram, X/Twitter,
 LinkedIn, Threads, Facebook, Google Business (and more) straight from a chat.
 
+It has 61 tools: posts, ideas, media, analytics and reports, the inbox (messages and
+comments), auto-replies, CSV import, RSS feeds, link-in-bio pages and team access.
+
 It's a thin wrapper over the PosteAhora public REST API: every call is
 authenticated with your API key and goes through the same quota, ownership, and
 publishing pipeline as the web app.
@@ -17,7 +20,7 @@ https://mcp.posteahora.com/mcp
 ```
 
 Claude (web and desktop), ChatGPT, Cursor and Codex sign you in with your
-PosteAhora account and let you pick a workspace; no key to copy. Setup guides:
+PosteAhora account and let you tick the workspaces they may use; no key to copy. Setup guides:
 [posteahora.com/docs/mcp/claude](https://posteahora.com/docs/mcp/claude).
 The rest of this README covers the npm package, for clients that need a local
 stdio server.
@@ -32,10 +35,10 @@ stdio server.
 
 ## Workspaces
 
-A key (and a hosted connector) is **bound to one workspace** — the one that was
-active when you created it. So `list_accounts`, `list_posts`, `list_ideas` and
+An API key is **bound to one workspace**, the one that was active when you created
+it. (The hosted server can cover several workspaces in one connection.) So `list_accounts`, `list_posts`, `list_ideas` and
 `get_analytics` return **that workspace's** data, not everything you own. To work
-in another workspace, create a separate key/connector there. Writes are
+in another workspace, create a separate key there. Writes are
 **role-gated**: a **viewer** key can read but not `create_post`, `schedule_post`,
 `update_post`, `delete_post` or `publish_post_now` (those return `403`).
 
@@ -50,29 +53,38 @@ Add to your MCP client config:
       "command": "npx",
       "args": ["-y", "@posteahora/mcp"],
       "env": {
-        "POSTEAHORA_API_KEY": "pah_live_xxxxxxxx",
-        "POSTEAHORA_API_URL": "https://api.posteahora.com/functions/v1/api"
+        "POSTEAHORA_API_KEY": "pah_live_xxxxxxxx"
       }
     }
   }
 }
 ```
 
-- **Claude Code:** `claude mcp add posteahora -e POSTEAHORA_API_KEY=pah_live_… -e POSTEAHORA_API_URL=https://api.posteahora.com/functions/v1/api -- npx -y @posteahora/mcp`
+- **Claude Code:** `claude mcp add posteahora -e POSTEAHORA_API_KEY=pah_live_… -- npx -y @posteahora/mcp`
 - **Cursor / Windsurf:** add the JSON above to the MCP settings file.
 
 ## Tools
 
-| Tool | What it does |
-|------|--------------|
-| `list_accounts` | List connected social accounts. **Call first** — you need each `accountId` to post. |
-| `list_boards` | List the boards of a connected Pinterest account. Every Pin needs a `boardId` from here. |
-| `list_ideas` / `create_idea` | Read / add backlog ideas (no publishing). |
-| `create_post` | Create a draft, or publish now (`status: "published"`). |
-| `schedule_post` | Publish at a future time (`scheduledAt`, ISO 8601). |
-| `list_posts` / `get_post_status` | Inspect posts and per-platform results. |
-| `upload_media` | Upload a local image/video **from the machine running this server**, returns a public URL for `mediaUrls`. Use in local mode. |
-| `create_upload_url` | Return a short-lived presigned URL so the **client** uploads a file directly to storage. Use in remote/hosted mode, where the server can't read your local files. |
+| Area | Tools |
+|------|-------|
+| Accounts | `list_workspaces`, `list_accounts`, `list_boards`, `list_presets`, `list_account_media` |
+| Posts | `create_post`, `schedule_post`, `update_post`, `publish_post_now`, `delete_post`, `list_posts`, `get_post_status`, `approve_post`, `request_post_changes` |
+| Bulk and RSS | `import_posts`, `undo_import`, `list_feeds`, `create_feed`, `update_feed`, `delete_feed` |
+| Ideas | `list_ideas`, `create_idea`, `update_idea`, `delete_idea` |
+| Media | `upload_media` (reads a local file, this package only), `create_upload_url`, `media_import_url`, `upload_media_inline`, `list_media`, `delete_media` |
+| Inbox | `list_inbox`, `get_conversation`, `send_message`, `reply_to_comment`, `mark_conversation` |
+| Auto-replies | `list_automations`, `get_automation`, `create_automation`, `update_automation`, `delete_automation`, `list_automation_events` |
+| Link in bio | `list_link_pages`, `get_link_page`, `create_link_page`, `update_link_page`, `delete_link_page`, `add_link_to_page`, `update_link_block`, `delete_link_block`, `publish_link_page`, `get_link_page_stats` |
+| Analytics | `get_analytics`, `get_best_times`, `list_reports`, `get_report`, `create_report` |
+| Team | `list_team`, `invite_member`, `cancel_invitation`, `change_member_role`, `remove_member` |
+
+**These tools act on real accounts.** They publish posts, send direct messages and
+public replies, email invitations and delete content. Read-only and destructive tools
+are marked with MCP annotations, so your client can ask before a call.
+
+**Upgrading from 0.x:** a key keeps the permissions it was created with, so an older
+key may not cover the inbox, RSS, team and media library tools. If a call answers
+`Missing required scope`, create a new key.
 
 ### Typical flow
 
@@ -102,5 +114,5 @@ production multi-tenant connector.
 ```bash
 npm install
 npm run build
-POSTEAHORA_API_KEY=pah_live_… POSTEAHORA_API_URL=https://api.posteahora.com/functions/v1/api npm start
+POSTEAHORA_API_KEY=pah_live_… npm start
 ```
