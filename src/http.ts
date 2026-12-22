@@ -5,25 +5,19 @@
 //
 // Multi-tenant: the per-request `Authorization: Bearer <pah_…>` header is used
 // as the caller's API key, falling back to POSTEAHORA_API_KEY for single-tenant
-// deploys. A production deployment should add OAuth (DCR) in front of this —
-// tracked as a follow-up.
+// deploys. For a public multi-tenant deployment use the hosted server instead
+// (https://mcp.posteahora.com/mcp), which fronts the same tools with OAuth 2.1.
 
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { PosteAhoraClient } from "./client.js";
+import { DEFAULT_API_URL, PosteAhoraClient } from "./client.js";
 import { registerTools } from "./tools.js";
+import { VERSION } from "./version.js";
 
-const baseUrl = process.env.POSTEAHORA_API_URL;
+const baseUrl = process.env.POSTEAHORA_API_URL || DEFAULT_API_URL;
 const port = Number(process.env.PORT ?? "8787");
 const fallbackKey = process.env.POSTEAHORA_API_KEY;
-
-if (!baseUrl) {
-  console.error(
-    "Missing POSTEAHORA_API_URL (e.g. https://<project-ref>.supabase.co/functions/v1/api).",
-  );
-  process.exit(1);
-}
 
 function resolveKey(req: http.IncomingMessage): string | undefined {
   const auth = req.headers["authorization"];
@@ -59,8 +53,8 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   }
 
-  const server = new McpServer({ name: "posteahora", version: "0.1.0" });
-  registerTools(server, new PosteAhoraClient({ baseUrl: baseUrl!, auth: { apiKey } }));
+  const server = new McpServer({ name: "posteahora", version: VERSION });
+  registerTools(server, new PosteAhoraClient({ baseUrl, auth: { apiKey } }));
 
   // Stateless: no session id generator.
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
