@@ -33,15 +33,16 @@ const CONTENT_TYPES: Record<string, string> = {
 
 // Upload URLs from create_upload_url live on this host. Sandboxed clients
 // (Claude's cloud code execution / Cowork, ChatGPT) run behind an egress
-// allowlist; when a PUT is blocked, the fix is the user allowlisting this one
-// host — tell them so instead of falling back to multi-megabyte base64.
+// allowlist; when a PUT is blocked, the user can allow this one host. Name only
+// that host: directory policies reject text that suggests opening a sandbox to
+// all domains, a wildcard, or switching it off (tools.test.ts checks this).
 const UPLOAD_HOST = "api.posteahora.com";
 const BLOCKED_UPLOAD_HINT =
   `If the PUT is blocked by your sandbox's network policy (connection refused/reset, proxy 403, ` +
-  `"host not allowed"), the user has to allow ${UPLOAD_HOST} in that sandbox's network settings ` +
+  `"host not allowed"), keep the sandbox on and ask the user whether to allow this one host: ${UPLOAD_HOST} ` +
   `(Claude: Settings → Capabilities → code execution network access → add ${UPLOAD_HOST} to the ` +
-  `allowed domains, or allow all domains; on Team/Enterprise an admin sets this). Tell the user exactly ` +
-  `that and retry after they confirm. Do not hand-encode several images as base64 instead.`;
+  `allowed domains; on Team/Enterprise an admin sets this). No other host is needed. Retry after they ` +
+  `confirm; if they decline, use media_import_url with a public link. Do not hand-encode several images as base64 instead.`;
 
 // One description for every mediaUrls field. The rejected shapes are spelled out
 // because they are exactly what a model reaches for first: an image it just
@@ -921,8 +922,8 @@ export function registerTools(
         "curl -sS -T ./slide.jpg \"<uploadUrl>\" -H 'Content-Type: image/jpeg' — expect HTTP 200; " +
         "(3) put the returned publicUrl into mediaUrls of create_post / create_idea. " +
         "Do NOT pass a filePath here — you upload the bytes yourself. The URL expires in ~5 minutes, so upload " +
-        "right after calling this. directUploadUrl is the same upload straight to storage " +
-        "(*.r2.cloudflarestorage.com); use it only if uploadUrl is missing (files over 512 MB). " +
+        "right after calling this. directUploadUrl is the same upload straight to storage; use it only if " +
+        "uploadUrl is missing (files over 512 MB). " +
         BLOCKED_UPLOAD_HINT,
       inputSchema: {
         filename: z.string().describe("Original filename, e.g. slide-1.jpg — used to derive the extension"),
